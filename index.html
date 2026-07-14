@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Invader Game</title>
+    <!-- PWA用のマニフェストを読み込む -->
+    <link rel="manifest" href="manifest.json">
+    <style>
+        body { margin: 0; padding: 0; background-color: #000; overflow: hidden; touch-action: none; }
+        canvas { display: block; margin: 0 auto; background-color: #111; }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // 画面サイズをスマートフォンに合わせる
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        // プレイヤー設定
+        const player = { x: canvas.width / 2 - 20, y: canvas.height - 60, width: 40, height: 20, speed: 5 };
+        // 弾と敵の配列
+        const bullets = [];
+        const enemies = [];
+        let score = 0;
+        let frameCount = 0;
+
+        // 敵の生成
+        function spawnEnemy() {
+            const x = Math.random() * (canvas.width - 30);
+            enemies.push({ x: x, y: -30, width: 30, height: 30, speed: 2 });
+        }
+
+        // スマートフォンのタッチ操作（スワイプで左右移動）
+        let touchX = null;
+        canvas.addEventListener('touchmove', (e) => {
+            touchX = e.touches[0].clientX;
+            player.x = touchX - player.width / 2;
+            // 画面外に出ないように制限
+            if (player.x < 0) player.x = 0;
+            if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
+        });
+
+        // ゲームループ
+        function update() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            frameCount++;
+
+            // プレイヤーの描画
+            ctx.fillStyle = '#0f0';
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+
+            // 自動射撃 (20フレームに1回)
+            if (frameCount % 20 === 0) {
+                bullets.push({ x: player.x + player.width / 2 - 2.5, y: player.y, width: 5, height: 10, speed: 7 });
+            }
+
+            // 弾の移動と描画
+            ctx.fillStyle = '#ff0';
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                bullets[i].y -= bullets[i].speed;
+                ctx.fillRect(bullets[i].x, bullets[i].y, bullets[i].width, bullets[i].height);
+                if (bullets[i].y < 0) bullets.splice(i, 1);
+            }
+
+            // 敵の生成 (60フレームに1回)
+            if (frameCount % 60 === 0) spawnEnemy();
+
+            // 敵の移動・描画と当たり判定
+            ctx.fillStyle = '#f00';
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                enemies[i].y += enemies[i].speed;
+                ctx.fillRect(enemies[i].x, enemies[i].y, enemies[i].width, enemies[i].height);
+
+                // 当たり判定 (弾と敵)
+                for (let j = bullets.length - 1; j >= 0; j--) {
+                    if (bullets[j].x < enemies[i].x + enemies[i].width &&
+                        bullets[j].x + bullets[j].width > enemies[i].x &&
+                        bullets[j].y < enemies[i].y + enemies[i].height &&
+                        bullets[j].y + bullets[j].height > enemies[i].y) {
+                        enemies.splice(i, 1);
+                        bullets.splice(j, 1);
+                        score += 10;
+                        break;
+                    }
+                }
+                
+                // 画面外に出た敵を削除
+                if (enemies[i] && enemies[i].y > canvas.height) {
+                    enemies.splice(i, 1);
+                }
+            }
+
+            // スコア表示
+            ctx.fillStyle = '#fff';
+            ctx.font = '20px Arial';
+            ctx.fillText('Score: ' + score, 10, 30);
+
+            requestAnimationFrame(update);
+        }
+
+        update();
+
+        // PWA用のService Worker登録
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js');
+        }
+    </script>
+</body>
+</html>
